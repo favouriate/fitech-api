@@ -228,18 +228,14 @@ erDiagram
 
 The demo is hosted on Google Cloud Run. The checked-in workflow publishes images; Cloud Run rollout is managed separately. HTTP handlers and BullMQ workers run in the same application process.
 
-## Proof of Work
+## 📸 Proof of Work
 
-Screenshot placeholders are listed below. Add sanitized captures, then uncomment the image links; no screenshots are included yet.
+### Live Cloud Run Deployment
+
+![Google Cloud Run Dashboard](docs/images/cloud-run.png)
 
 ### Postman request flow
 
 Capture registration, authentication, funding simulation, and transfer responses using the included Postman collection. Remove tokens and personal data before publishing.
 
 <!-- ![Postman Tests](docs/images/postman.png) -->
-
-### Google Cloud Run deployment
-
-Capture the service revision and health status without exposing environment values, credentials, or account details.
-
-<!-- ![Cloud Run](docs/images/cloud-run.png) -->
