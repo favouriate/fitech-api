@@ -234,8 +234,8 @@ The demo is hosted on Google Cloud Run. The checked-in workflow publishes images
 
 ![Google Cloud Run Dashboard](docs/images/cloud-run.png)
 
-### Postman request flow
+### Live API Testing (Postman)
 
-Capture registration, authentication, funding simulation, and transfer responses using the included Postman collection. Remove tokens and personal data before publishing.
+*All 11 automated tests passing against the live Google Cloud Run deployment.*
 
-<!-- ![Postman Tests](docs/images/postman.png) -->
+![Postman Live Tests](docs/images/postman-live.png)
