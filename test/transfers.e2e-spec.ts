@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -30,7 +31,7 @@ describe('Transfers: atomic money movement and idempotency', () => {
     await prisma.$transaction((tx) =>
       app.get(LedgerService).recordEntry(tx, {
         walletId: aliceWallet,
-        amount: 10_000,
+        amount: new Prisma.Decimal('10000.0000'),
         direction: 'CREDIT',
         reference: `seed-${randomUUID()}`,
       }),

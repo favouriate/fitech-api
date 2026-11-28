@@ -143,7 +143,7 @@ model Funding {
   id            String        @id @default(uuid())
   reference     String        @unique
   walletId      String
-  wallet        Wallet        @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  wallet        Wallet        @relation(fields: [walletId], references: [id], onDelete: Restrict)
   amount        Decimal       @db.Decimal(19, 4)
   currency      String        @default("NGN")
   status        FundingStatus @default(PENDING)

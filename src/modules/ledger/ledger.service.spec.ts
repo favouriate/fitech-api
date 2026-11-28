@@ -93,7 +93,7 @@ describe('LedgerService', () => {
       await expect(
         service.recordEntry(tx, {
           walletId: 'wallet',
-          amount,
+          amount: new Prisma.Decimal(amount),
           direction: 'CREDIT',
           reference: 'reference',
         }),
@@ -106,7 +106,7 @@ describe('LedgerService', () => {
     await expect(
       service.recordEntry(tx, {
         walletId: 'wallet',
-        amount: 1,
+        amount: new Prisma.Decimal('1'),
         direction: 'CREDIT',
         reference,
       }),

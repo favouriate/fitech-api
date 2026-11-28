@@ -18,7 +18,7 @@ export class LedgerService {
     tx: Prisma.TransactionClient,
     params: {
       walletId: string;
-      amount: number | Prisma.Decimal;
+      amount: Prisma.Decimal;
       direction: Direction;
       reference: string;
       description?: string;

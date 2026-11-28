@@ -17,6 +17,27 @@ describe('Financial history foreign keys', () => {
     await app?.close();
   });
 
+  it('preserves funding history when deleting a wallet without ledger entries', async () => {
+    const user = await registerAndLogin(app);
+    const walletId = await createWallet(app, user.accessToken);
+    const prisma = app.get(PrismaService);
+    const funding = await prisma.funding.create({
+      data: {
+        walletId,
+        reference: randomUUID(),
+        amount: new Prisma.Decimal('500.0000'),
+      },
+    });
+
+    expect(await prisma.ledgerEntry.count({ where: { walletId } })).toBe(0);
+    await expect(
+      prisma.wallet.delete({ where: { id: walletId } }),
+    ).rejects.toMatchObject({ code: 'P2003' });
+    expect(
+      await prisma.funding.findUnique({ where: { id: funding.id } }),
+    ).not.toBeNull();
+  });
+
   it('prevents deleting users with wallets and wallets with ledger entries', async () => {
     const user = await registerAndLogin(app);
     const walletId = await createWallet(app, user.accessToken);
