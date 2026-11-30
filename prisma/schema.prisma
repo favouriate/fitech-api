@@ -51,6 +51,7 @@ model User {
 
   wallets         Wallet[]
   refreshTokens   RefreshToken[]
+  tokens          Token[]
   idempotencyKeys IdempotencyKey[]
 
   @@index([email])
@@ -173,4 +174,23 @@ model WebhookEvent {
 
   @@index([status, createdAt])
   @@map("webhook_events")
+}
+
+enum TokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model Token {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  type       TokenType
+  expiresAt  DateTime
+  consumedAt DateTime?
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("tokens")
 }

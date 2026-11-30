@@ -22,7 +22,7 @@ describe('Environment validation and registered configuration', () => {
     expect(
       envSchema.parse({
         ...valid,
-        ALLOWED_ORIGINS: ' http://a.test, ,http://b.test ',
+        ALLOWED_ORIGINS: ' http://a.test,http://b.test ',
       }).ALLOWED_ORIGINS,
     ).toEqual(['http://a.test', 'http://b.test']);
   });
@@ -35,6 +35,40 @@ describe('Environment validation and registered configuration', () => {
     { JWT_REFRESH_EXPIRES_IN: '0ms' },
   ])('rejects invalid environment input %j', (invalid) => {
     expect(envSchema.safeParse({ ...valid, ...invalid }).success).toBe(false);
+  });
+  it.each([
+    '*',
+    'https://*.example.com',
+    'null',
+    '',
+    'https://example.com/path',
+    'https://user:pass@example.com',
+    'javascript:alert(1)',
+    'https://example.com,',
+  ])('rejects unsafe CORS origin %s', (origin) => {
+    expect(
+      envSchema.safeParse({ ...valid, ALLOWED_ORIGINS: origin }).success,
+    ).toBe(false);
+  });
+  it('requires explicit HTTPS origins in production', () => {
+    expect(
+      envSchema.safeParse({ ...valid, NODE_ENV: 'production' }).success,
+    ).toBe(false);
+    expect(
+      envSchema.safeParse({
+        ...valid,
+        NODE_ENV: 'production',
+        ALLOWED_ORIGINS: 'http://frontend.example.com',
+      }).success,
+    ).toBe(false);
+    expect(
+      envSchema.parse({
+        ...valid,
+        NODE_ENV: 'production',
+        ALLOWED_ORIGINS:
+          'https://frontend.example.com,https://admin.example.com',
+      }).ALLOWED_ORIGINS,
+    ).toEqual(['https://frontend.example.com', 'https://admin.example.com']);
   });
   it('supports authenticated Redis TLS URLs', () => {
     const before = { ...process.env };
@@ -86,7 +120,7 @@ describe('Environment validation and registered configuration', () => {
       expect(appConfig()).toBeDefined();
       expect(jwtConfig()).toBeDefined();
       expect(redisConfig()).toMatchObject({ host: 'localhost', port: 6379 });
-      expect(throttlerConfig().throttlers).toHaveLength(4);
+      expect(throttlerConfig().throttlers).toHaveLength(3);
       process.env.PORT = '3456';
       process.env.REDIS_HOST = 'redis';
       process.env.REDIS_PORT = '6380';

@@ -1,3 +1,5 @@
+import { getStorageToken } from '@nestjs/throttler';
+import { RedisThrottleStorage } from './config/redis-throttle.storage.js';
 import { createMock } from '@golevelup/ts-jest';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -54,15 +56,20 @@ describe('Application module configuration and scheduling', () => {
           .compile();
         try {
           expect(
-            module.get<BullRootModuleOptions>(getSharedConfigToken()).connection,
+            module.get<BullRootModuleOptions>(getSharedConfigToken())
+              .connection,
           ).toEqual({
             url: undefined,
             maxRetriesPerRequest: 1,
             enableOfflineQueue: false,
             connectTimeout: 5000,
           });
+          expect(module.get(getStorageToken())).toBe(
+            module.get(RedisThrottleStorage),
+          );
           const logging = module.get<{
             pinoHttp: {
+              redact: { paths: string[] };
               genReqId: (req: { headers: Record<string, string> }) => string;
               customLogLevel: (
                 req: unknown,
@@ -72,6 +79,9 @@ describe('Application module configuration and scheduling', () => {
               autoLogging: { ignore: (req: { url: string }) => boolean };
             };
           }>('pino-params').pinoHttp;
+          expect(logging.redact.paths).toContain(
+            'req.headers["x-webhook-signature"]',
+          );
           expect(
             logging.genReqId({ headers: { 'x-correlation-id': 'request-id' } }),
           ).toBe('request-id');

@@ -6,6 +6,28 @@ import { AuthService } from './auth.service.js';
 import { UsersService } from '../users/users.service.js';
 
 describe('Auth response boundaries', () => {
+  it('scopes the five-per-minute override to register and login', () => {
+    for (const handler of [
+      AuthController.prototype.register,
+      AuthController.prototype.login,
+    ]) {
+      expect(Reflect.getMetadata('THROTTLER:LIMITshort', handler)).toBe(5);
+      expect(Reflect.getMetadata('THROTTLER:TTLshort', handler)).toBe(60_000);
+    }
+    expect(
+      Reflect.getMetadata('THROTTLER:LIMITshort', AuthController),
+    ).toBeUndefined();
+    expect(
+      Reflect.getMetadata(
+        'THROTTLER:LIMITshort',
+        AuthController.prototype.refresh,
+      ),
+    ).toBeUndefined();
+    expect(
+      Reflect.getMetadata('THROTTLER:LIMITshort', AuthController.prototype.me),
+    ).toBeUndefined();
+  });
+
   const auth = createMock<AuthService>();
   const users = createMock<UsersService>();
   const controller = new AuthController(auth, users);

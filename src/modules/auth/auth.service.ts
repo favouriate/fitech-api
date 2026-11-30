@@ -1,7 +1,13 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma, type User } from '@prisma/client';
+import { Prisma, TokenType, type User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import ms, { type StringValue } from 'ms';
@@ -52,6 +58,7 @@ export class AuthService {
       lastName: dto.lastName.trim(),
     });
 
+    await this.sendVerificationEmail(user.id);
     this.logger.log(`New user registered: ${user.id}`);
     return user;
   }
@@ -155,6 +162,125 @@ export class AuthService {
 
   async logoutAll(userId: string): Promise<void> {
     await this.revokeAllForUser(userId);
+  }
+
+  async sendVerificationEmail(userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.isVerified) return;
+    await this.createActionToken(
+      userId,
+      TokenType.VERIFY_EMAIL,
+      24 * 60 * 60 * 1000,
+    );
+  }
+
+  async verifyEmail(rawToken: string): Promise<void> {
+    await this.consumeActionToken(
+      rawToken,
+      TokenType.VERIFY_EMAIL,
+      async (transaction, userId) => {
+        await transaction.user.update({
+          where: { id: userId },
+          data: { isVerified: true },
+        });
+      },
+    );
+  }
+
+  async sendPasswordResetEmail(email: string): Promise<{ message: string }> {
+    const user = await this.users.findByEmail(email);
+    if (user) {
+      await this.createActionToken(
+        user.id,
+        TokenType.RESET_PASSWORD,
+        30 * 60 * 1000,
+      );
+    }
+    return {
+      message:
+        'If an account exists for this email, password reset instructions have been sent.',
+    };
+  }
+
+  async resetPassword(rawToken: string, newPassword: string): Promise<void> {
+    const passwordHash = await argon2.hash(
+      newPassword,
+      AuthService.ARGON2_OPTIONS,
+    );
+    await this.consumeActionToken(
+      rawToken,
+      TokenType.RESET_PASSWORD,
+      async (transaction, userId, now) => {
+        await transaction.user.update({
+          where: { id: userId },
+          data: { passwordHash },
+        });
+        await transaction.refreshToken.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: now },
+        });
+        // A password change invalidates other outstanding reset links too.
+        await transaction.token.updateMany({
+          where: { userId, type: TokenType.RESET_PASSWORD, consumedAt: null },
+          data: { consumedAt: now },
+        });
+      },
+    );
+  }
+
+  private async createActionToken(
+    userId: string,
+    type: TokenType,
+    ttl: number,
+  ): Promise<void> {
+    const rawToken = randomBytes(32).toString('hex');
+    await this.prisma.token.create({
+      data: {
+        userId,
+        type,
+        tokenHash: createHash('sha256').update(rawToken).digest('hex'),
+        expiresAt: new Date(Date.now() + ttl),
+      },
+    });
+    // Development-only email simulation; replace with an email provider before production use.
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[Simulated email: ${type}] ${rawToken}`);
+    }
+  }
+
+  private async consumeActionToken(
+    rawToken: string,
+    type: TokenType,
+    action: (
+      transaction: Prisma.TransactionClient,
+      userId: string,
+      now: Date,
+    ) => Promise<void>,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (transaction) => {
+      const now = new Date();
+      const token = await transaction.token.findUnique({
+        where: {
+          tokenHash: createHash('sha256').update(rawToken).digest('hex'),
+        },
+      });
+      if (
+        !token ||
+        token.type !== type ||
+        token.consumedAt ||
+        token.expiresAt <= now
+      ) {
+        throw new BadRequestException('Invalid or expired token');
+      }
+      const consumed = await transaction.token.updateMany({
+        where: { id: token.id, type, consumedAt: null, expiresAt: { gt: now } },
+        data: { consumedAt: now },
+      });
+      if (consumed.count !== 1)
+        throw new BadRequestException('Invalid or expired token');
+      await action(transaction, token.userId, now);
+    });
   }
 
   private async revokeAllForUser(userId: string): Promise<void> {

@@ -25,5 +25,6 @@ services:
         value: 15m
       - key: JWT_REFRESH_EXPIRES_IN
         value: 7d
+      # Required: comma-separated exact HTTPS frontend origins.
       - key: ALLOWED_ORIGINS
-        value: '*'
+        sync: false

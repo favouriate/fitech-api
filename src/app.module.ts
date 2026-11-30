@@ -5,6 +5,10 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 
+import {
+  RedisThrottleModule,
+  RedisThrottleStorage,
+} from './config/redis-throttle.storage.js';
 import appConfig from './config/app.config.js';
 import jwtConfig from './config/jwt.config.js';
 import redisConfig from './config/redis.config.js';
@@ -56,6 +60,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
                 'req.headers.authorization',
                 'req.headers.cookie',
                 'req.headers["x-api-key"]',
+                'req.headers["x-webhook-signature"]',
                 'res.headers["set-cookie"]',
               ],
               censor: '[REDACTED]',
@@ -85,8 +90,10 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
     }),
 
     ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
+      imports: [RedisThrottleModule],
+      inject: [ConfigService, RedisThrottleStorage],
+      useFactory: (config: ConfigService, storage: RedisThrottleStorage) => ({
+        storage,
         throttlers: config.get('throttler.throttlers') ?? [],
       }),
     }),

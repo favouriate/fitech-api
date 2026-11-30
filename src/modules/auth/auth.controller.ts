@@ -1,4 +1,9 @@
 import {
+  VerifyEmailDto,
+  RequestPasswordResetDto,
+  ResetPasswordDto,
+} from './dto/action-token.dto.js';
+import {
   Body,
   Controller,
   Get,
@@ -38,9 +43,6 @@ import { RegisterDto } from './dto/register.dto.js';
 
 @ApiTags('Auth')
 @Controller({ path: 'auth', version: '1' })
-@Throttle({
-  auth: { ttl: AUTH_THROTTLE_TTL, limit: AUTH_THROTTLE_LIMIT },
-})
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
@@ -48,6 +50,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @Throttle({ short: { ttl: AUTH_THROTTLE_TTL, limit: AUTH_THROTTLE_LIMIT } })
   @Public()
   @ApiOperation({ summary: 'Create a user account' })
   @ApiCreatedResponse({ type: UserResponseDto })
@@ -57,6 +60,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Throttle({ short: { ttl: AUTH_THROTTLE_TTL, limit: AUTH_THROTTLE_LIMIT } })
   @Public()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Authenticate and issue access and refresh tokens' })
@@ -68,6 +72,38 @@ export class AuthController {
       user: this.users.toPublic(result.user),
       tokens: result.tokens,
     };
+  }
+
+  @Post('verify-email')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ short: { ttl: AUTH_THROTTLE_TTL, limit: AUTH_THROTTLE_LIMIT } })
+  @ApiOperation({ summary: 'Verify an email using a single-use token' })
+  @ApiOkResponse({ type: MessageResponseDto })
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    await this.auth.verifyEmail(dto.token);
+    return { message: 'Email verified successfully' };
+  }
+
+  @Post('request-password-reset')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ short: { ttl: AUTH_THROTTLE_TTL, limit: AUTH_THROTTLE_LIMIT } })
+  @ApiOperation({ summary: 'Request password reset instructions' })
+  @ApiOkResponse({ type: MessageResponseDto })
+  async requestPasswordReset(@Body() dto: RequestPasswordResetDto) {
+    return this.auth.sendPasswordResetEmail(dto.email);
+  }
+
+  @Post('reset-password')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ short: { ttl: AUTH_THROTTLE_TTL, limit: AUTH_THROTTLE_LIMIT } })
+  @ApiOperation({ summary: 'Reset a password and revoke refresh sessions' })
+  @ApiOkResponse({ type: MessageResponseDto })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.auth.resetPassword(dto.token, dto.newPassword);
+    return { message: 'Password reset successfully' };
   }
 
   @Post('refresh')

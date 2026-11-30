@@ -23,7 +23,7 @@ export class HealthController {
 
   @Get()
   @Public()
-  @SkipThrottle({ auth: true })
+  @SkipThrottle({ short: true, medium: true, long: true })
   @HealthCheck()
   @ApiOperation({ summary: 'Liveness and readiness probe' })
   check() {

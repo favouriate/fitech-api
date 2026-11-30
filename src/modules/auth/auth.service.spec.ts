@@ -26,6 +26,8 @@ describe('AuthService', () => {
   let moduleRef: TestingModule;
 
   const prisma = {
+    user: { findUnique: mockFn().mockResolvedValue(user) },
+    token: { create: mockFn() },
     refreshToken: {
       create: mockFn(),
       findUnique: mockFn(),
