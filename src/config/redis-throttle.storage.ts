@@ -34,6 +34,7 @@ export class RedisThrottleStorage
   implements ThrottlerStorage, OnModuleInit, OnModuleDestroy
 {
   private readonly redis: Redis;
+  private initialization?: Promise<void>;
 
   constructor(config: ConfigService) {
     const options: RedisOptions = {
@@ -50,7 +51,13 @@ export class RedisThrottleStorage
     this.redis.on('error', () => undefined);
   }
 
-  async onModuleInit(): Promise<void> {
+  onModuleInit(): Promise<void> {
+    // ThrottlerModule exposes this same object under its storage provider token.
+    // Nest can therefore invoke the lifecycle hook more than once.
+    return (this.initialization ??= this.initialize());
+  }
+
+  private async initialize(): Promise<void> {
     try {
       await this.redis.connect();
     } catch {

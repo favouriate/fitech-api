@@ -1,6 +1,11 @@
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
-import { RedisThrottleStorage } from '../src/config/redis-throttle.storage.js';
+import {
+  RedisThrottleModule,
+  RedisThrottleStorage,
+} from '../src/config/redis-throttle.storage.js';
 
 // Two independent Redis clients represent separate Cloud Run instances.
 describe('Distributed Redis rate limits', () => {
@@ -15,6 +20,37 @@ describe('Distributed Redis rate limits', () => {
   afterAll(() => {
     first?.onModuleDestroy();
     second?.onModuleDestroy();
+  });
+
+  it('boots Nest with the same Redis storage registered by both modules', async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        ThrottlerModule.forRootAsync({
+          imports: [RedisThrottleModule],
+          inject: [RedisThrottleStorage],
+          useFactory: (storage: RedisThrottleStorage) => ({
+            storage,
+            throttlers: [{ name: 'short', ttl: 60_000, limit: 5 }],
+          }),
+        }),
+      ],
+    })
+      .overrideProvider(ConfigService)
+      .useValue(new ConfigService({ REDIS_URL: process.env.REDIS_URL }))
+      .compile();
+    const app = module.createNestApplication();
+    app.useLogger(false);
+    try {
+      await expect(app.init()).resolves.toBe(app);
+      await expect(
+        app
+          .get(RedisThrottleStorage)
+          .increment(randomUUID(), 60_000, 5, 60_000, 'short'),
+      ).resolves.toMatchObject({ isBlocked: false });
+    } finally {
+      await app.close();
+    }
   });
 
   it('allows exactly five simultaneous requests across both instances', async () => {
