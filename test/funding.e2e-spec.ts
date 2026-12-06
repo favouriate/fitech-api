@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { ConfigService } from '@nestjs/config';
 import { createHmac, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -14,11 +15,16 @@ const fundingSchema = z.object({ reference: z.string(), status: z.string() });
 
 describe('Funding lifecycle and HMAC callbacks', () => {
   let app: E2eApp;
+  const previousSandboxMode = process.env.ENABLE_SANDBOX_MODE;
   beforeAll(async () => {
     app = await createApp();
+    app.get(ConfigService).set('ENABLE_SANDBOX_MODE', 'true');
   });
   afterAll(async () => {
     await app?.close();
+    if (previousSandboxMode === undefined)
+      delete process.env.ENABLE_SANDBOX_MODE;
+    else process.env.ENABLE_SANDBOX_MODE = previousSandboxMode;
   });
 
   it('credits only on confirmation and rejects double confirmation', async () => {

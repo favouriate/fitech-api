@@ -87,9 +87,9 @@ export class FundingController {
   @HttpCode(HttpStatus.OK)
   @Throttle({ short: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
-    summary: '[DEV-ONLY] Simulate provider confirmation',
+    summary: '[SANDBOX] Simulate provider confirmation',
     description:
-      'Simulates a payment provider confirming the deposit. Disabled in production.',
+      'Simulates a payment provider confirming the deposit. Requires ENABLE_SANDBOX_MODE=true.',
   })
   @ApiParam({ name: 'reference', format: 'uuid' })
   @ApiResponse({
@@ -99,7 +99,7 @@ export class FundingController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Funding not found or endpoint disabled in production',
+    description: 'Funding not found or sandbox mode disabled',
   })
   @ApiResponse({ status: 409, description: 'Funding is not PENDING' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
@@ -107,7 +107,7 @@ export class FundingController {
     @Param('reference', ParseUUIDPipe) reference: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<FundingResponseDto> {
-    if (this.config.get<string>('app.nodeEnv') === 'production')
+    if (this.config.get<string>('ENABLE_SANDBOX_MODE') !== 'true')
       throw new NotFoundException();
     await this.fundingService.findByReference(reference, user.id);
     const funding = await this.fundingService.confirmFunding(reference);

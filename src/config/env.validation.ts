@@ -20,6 +20,7 @@ export const envSchema = z
       z.number().int().min(1).max(65535),
     ),
     ALLOWED_ORIGINS: z.string().optional(),
+    ENABLE_SANDBOX_MODE: z.string().optional().default('false'),
     DATABASE_URL: z
       .string()
       .url()

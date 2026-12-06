@@ -16,6 +16,7 @@ describe('Environment validation and registered configuration', () => {
       expect.objectContaining({
         WEBHOOK_SECRET: valid.WEBHOOK_SECRET,
         PORT: 3000,
+        ENABLE_SANDBOX_MODE: 'false',
         REDIS_PORT: 6379,
       }),
     );

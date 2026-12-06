@@ -1,5 +1,5 @@
 import { createMock } from '@golevelup/ts-jest';
-import { Logger } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -302,28 +302,58 @@ describe('FundingService', () => {
 });
 
 describe('FundingController', () => {
-  it('blocks simulation in production before ownership lookup or credit', async () => {
-    const findByReference = mockFn();
-    const confirmFunding = mockFn();
-    const module = await Test.createTestingModule({
-      controllers: [FundingController],
-      providers: [
-        {
-          provide: FundingService,
-          useValue: { findByReference, confirmFunding },
-        },
-        { provide: ConfigService, useValue: { get: () => 'production' } },
-      ],
-    }).compile();
-    const controller = module.get(FundingController);
-    await expect(
-      controller.simulateConfirm(pending.reference, {
-        id: 'user',
-        email: 'test@example.com',
+  const user = { id: 'user', email: 'test@example.com' };
+
+  it.each([undefined, 'false', 'TRUE', '1'])(
+    'blocks simulation when sandbox flag is %s',
+    async (flag) => {
+      const service = createMock<FundingService>();
+      const controller = new FundingController(
+        service,
+        new ConfigService({ ENABLE_SANDBOX_MODE: flag }),
+      );
+      await expect(
+        controller.simulateConfirm(pending.reference, user),
+      ).rejects.toThrow(NotFoundException);
+      expect(service.findByReference).not.toHaveBeenCalled();
+      expect(service.confirmFunding).not.toHaveBeenCalled();
+    },
+  );
+
+  it('allows simulation in production only with an explicit true flag', async () => {
+    const service = createMock<FundingService>();
+    service.confirmFunding.mockResolvedValue(completed);
+    const controller = new FundingController(
+      service,
+      new ConfigService({
+        'app.nodeEnv': 'production',
+        ENABLE_SANDBOX_MODE: 'true',
       }),
-    ).rejects.toThrow();
-    expect(findByReference).not.toHaveBeenCalled();
-    expect(confirmFunding).not.toHaveBeenCalled();
+    );
+    await expect(
+      controller.simulateConfirm(pending.reference, user),
+    ).resolves.toMatchObject({
+      status: FundingStatus.COMPLETED,
+      amount: completed.amount.toFixed(4),
+    });
+    expect(service.findByReference).toHaveBeenCalledWith(
+      pending.reference,
+      user.id,
+    );
+    expect(service.confirmFunding).toHaveBeenCalledWith(pending.reference);
+  });
+
+  it('rejects another user�s funding before confirmation even in sandbox mode', async () => {
+    const service = createMock<FundingService>();
+    service.findByReference.mockRejectedValue(new NotFoundException());
+    const controller = new FundingController(
+      service,
+      new ConfigService({ ENABLE_SANDBOX_MODE: 'true' }),
+    );
+    await expect(
+      controller.simulateConfirm(pending.reference, user),
+    ).rejects.toThrow(NotFoundException);
+    expect(service.confirmFunding).not.toHaveBeenCalled();
   });
 });
 
