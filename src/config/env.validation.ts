@@ -20,6 +20,7 @@ export const envSchema = z
       z.number().int().min(1).max(65535),
     ),
     ALLOWED_ORIGINS: z.string().optional(),
+    TRUST_PROXY: z.enum(['true', 'false']).default('false'),
     ENABLE_SANDBOX_MODE: z.string().optional().default('false'),
     DATABASE_URL: z
       .string()
@@ -64,7 +65,7 @@ export const envSchema = z
         code: 'custom',
         path: ['ALLOWED_ORIGINS'],
         message:
-          'Specify exact HTTP(S) origins; production requires explicit HTTPS origins',
+          'Specify exact HTTP(S) origins; production permits HTTPS and explicit localhost:3000',
       });
       return z.NEVER;
     }

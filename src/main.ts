@@ -1,5 +1,6 @@
 import './instrument.js';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Logger as PinoLogger } from 'nestjs-pino';
@@ -8,7 +9,7 @@ import { AppModule } from './app.module.js';
 import { setupSwagger } from './config/swagger.config.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,        // buffer logs until Pino takes over
     rawBody: true,           // needed for webhook signature verification later
   });
@@ -35,6 +36,10 @@ async function bootstrap(): Promise<void> {
       },
     }),
   );
+
+  if (config.get<boolean>('app.trustProxy')) {
+    app.set('trust proxy', 1);
+  }
 
   app.enableCors({
     origin: allowedOrigins,

@@ -73,7 +73,7 @@ Update the local configuration:
 - Configure `DATABASE_URL` using the local Compose database credentials, database `fitech_db`, host `localhost`, and port **5433**. The container listens on 5432; Compose publishes it on 5433.
 - Add `REDIS_URL=redis://localhost:6379`. The application and workers consume this URL; the template's host/port fields alone do not configure their connections.
 - Generate your own `JWT_ACCESS_SECRET` of at least 32 characters and `WEBHOOK_SECRET` of at least 16 characters.
-- Set `ALLOWED_ORIGINS` to your frontend's origin, or a comma-separated list of allowed origins.
+- Set `ALLOWED_ORIGINS=http://localhost:3000,https://openpay-fintech.netlify.app` if you need both origins. Use exact origins without trailing slashes. Set `TRUST_PROXY=true` only when requests reach the API through one trusted proxy hop.
 - Configure `SENTRY_DSN` and `OTEL_EXPORTER_OTLP_ENDPOINT` if using external telemetry. Local Jaeger accepts OTLP HTTP at `http://localhost:4318/v1/traces`.
 
 Keep `.env` private and out of version control.

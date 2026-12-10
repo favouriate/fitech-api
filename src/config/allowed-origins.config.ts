@@ -1,11 +1,11 @@
-/** Accept exact HTTP(S) origins only; production requires explicit HTTPS origins. */
+/** Accept exact HTTP(S) origins only; production permits HTTPS and explicit localhost:3000. */
 export function parseAllowedOrigins(
   value: string | undefined,
   production = false,
 ): string[] {
   if (production && !value?.trim()) {
     throw new Error(
-      'ALLOWED_ORIGINS must specify explicit HTTPS origins in production',
+      'ALLOWED_ORIGINS must specify explicit origins in production',
     );
   }
   const origins = (value ?? 'http://localhost:3000')
@@ -20,7 +20,7 @@ export function parseAllowedOrigins(
           url.username !== '' ||
           url.password !== '' ||
           !['http:', 'https:'].includes(url.protocol) ||
-          (production && url.protocol !== 'https:') ||
+          (production && url.protocol !== 'https:' && origin !== 'http://localhost:3000') ||
           origin !== url.origin
         );
       } catch {

@@ -51,7 +51,7 @@ describe('Environment validation and registered configuration', () => {
       envSchema.safeParse({ ...valid, ALLOWED_ORIGINS: origin }).success,
     ).toBe(false);
   });
-  it('requires explicit HTTPS origins in production', () => {
+  it('requires explicit origins and limits HTTP to localhost in production', () => {
     expect(
       envSchema.safeParse({ ...valid, NODE_ENV: 'production' }).success,
     ).toBe(false);
@@ -67,9 +67,9 @@ describe('Environment validation and registered configuration', () => {
         ...valid,
         NODE_ENV: 'production',
         ALLOWED_ORIGINS:
-          'https://frontend.example.com,https://admin.example.com',
+          'http://localhost:3000,https://openpay-fintech.netlify.app',
       }).ALLOWED_ORIGINS,
-    ).toEqual(['https://frontend.example.com', 'https://admin.example.com']);
+    ).toEqual(['http://localhost:3000', 'https://openpay-fintech.netlify.app']);
   });
   it('supports authenticated Redis TLS URLs', () => {
     const before = { ...process.env };
