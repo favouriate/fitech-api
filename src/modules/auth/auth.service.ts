@@ -188,47 +188,6 @@ export class AuthService {
     );
   }
 
-  async sendPasswordResetEmail(email: string): Promise<{ message: string }> {
-    const user = await this.users.findByEmail(email);
-    if (user) {
-      await this.createActionToken(
-        user.id,
-        TokenType.RESET_PASSWORD,
-        30 * 60 * 1000,
-      );
-    }
-    return {
-      message:
-        'If an account exists for this email, password reset instructions have been sent.',
-    };
-  }
-
-  async resetPassword(rawToken: string, newPassword: string): Promise<void> {
-    const passwordHash = await argon2.hash(
-      newPassword,
-      AuthService.ARGON2_OPTIONS,
-    );
-    await this.consumeActionToken(
-      rawToken,
-      TokenType.RESET_PASSWORD,
-      async (transaction, userId, now) => {
-        await transaction.user.update({
-          where: { id: userId },
-          data: { passwordHash },
-        });
-        await transaction.refreshToken.updateMany({
-          where: { userId, revokedAt: null },
-          data: { revokedAt: now },
-        });
-        // A password change invalidates other outstanding reset links too.
-        await transaction.token.updateMany({
-          where: { userId, type: TokenType.RESET_PASSWORD, consumedAt: null },
-          data: { consumedAt: now },
-        });
-      },
-    );
-  }
-
   private async createActionToken(
     userId: string,
     type: TokenType,

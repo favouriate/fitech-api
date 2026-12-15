@@ -1,8 +1,4 @@
-import {
-  VerifyEmailDto,
-  RequestPasswordResetDto,
-  ResetPasswordDto,
-} from './dto/action-token.dto.js';
+import { VerifyEmailDto } from './dto/action-token.dto.js';
 import {
   Body,
   Controller,
@@ -83,27 +79,6 @@ export class AuthController {
   async verifyEmail(@Body() dto: VerifyEmailDto) {
     await this.auth.verifyEmail(dto.token);
     return { message: 'Email verified successfully' };
-  }
-
-  @Post('request-password-reset')
-  @Public()
-  @HttpCode(HttpStatus.OK)
-  @Throttle({ short: { ttl: AUTH_THROTTLE_TTL, limit: AUTH_THROTTLE_LIMIT } })
-  @ApiOperation({ summary: 'Request password reset instructions' })
-  @ApiOkResponse({ type: MessageResponseDto })
-  async requestPasswordReset(@Body() dto: RequestPasswordResetDto) {
-    return this.auth.sendPasswordResetEmail(dto.email);
-  }
-
-  @Post('reset-password')
-  @Public()
-  @HttpCode(HttpStatus.OK)
-  @Throttle({ short: { ttl: AUTH_THROTTLE_TTL, limit: AUTH_THROTTLE_LIMIT } })
-  @ApiOperation({ summary: 'Reset a password and revoke refresh sessions' })
-  @ApiOkResponse({ type: MessageResponseDto })
-  async resetPassword(@Body() dto: ResetPasswordDto) {
-    await this.auth.resetPassword(dto.token, dto.newPassword);
-    return { message: 'Password reset successfully' };
   }
 
   @Post('refresh')

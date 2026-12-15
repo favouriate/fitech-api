@@ -58,6 +58,8 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
             redact: {
               paths: [
                 'req.headers.authorization',
+                'req.body.token',
+                'req.body.password',
                 'req.headers.cookie',
                 'req.headers["x-api-key"]',
                 'req.headers["x-webhook-signature"]',
